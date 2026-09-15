@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Mzansi CrimeIntel — Research Demo</title>
+<style>
+  :root {
+    --bg: #0f1420; --panel: #171e2e; --panel-2: #1e2740; --border: #2a3550;
+    --text: #e8ecf5; --muted: #93a1c2; --accent: #5b8cff;
+    --low: #33c17a; --medium: #f0a63d; --high: #ef5a5a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 14px/1.5 -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+  }
+  header {
+    padding: 18px 24px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap;
+  }
+  header h1 { font-size: 18px; margin: 0; }
+  header .sub { color: var(--muted); font-size: 13px; }
+  main {
+    max-width: 1080px; margin: 0 auto; padding: 24px;
+    display: grid; grid-template-columns: 320px 1fr; gap: 20px;
+  }
+  @media (max-width: 760px) { main { grid-template-columns: 1fr; } }
+  .panel {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 10px; padding: 16px;
+  }
+  .panel h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin: 0 0 12px; }
+  select, input {
+    width: 100%; padding: 9px 10px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--panel-2); color: var(--text); font-size: 14px;
+  }
+  .station-list { max-height: 60vh; overflow-y: auto; margin-top: 10px; display: flex; flex-direction: column; gap: 2px; }
+  .station-row {
+    padding: 8px 10px; border-radius: 6px; cursor: pointer; font-size: 13px;
+    display: flex; justify-content: space-between; gap: 8px;
+  }
+  .station-row:hover { background: var(--panel-2); }
+  .station-row.active { background: var(--accent); color: #fff; }
+  .station-row .rate { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .station-row.active .rate { color: #eaf0ff; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .stat { background: var(--panel-2); border-radius: 8px; padding: 12px; }
+  .stat .label { color: var(--muted); font-size: 12px; }
+  .stat .value { font-size: 22px; font-weight: 600; margin-top: 4px; }
+  .badge { display: inline-block; padding: 3px 10px; border-radius: 999px; font-weight: 600; font-size: 12px; }
+  .badge.Low { background: rgba(51,193,122,.18); color: var(--low); }
+  .badge.Medium { background: rgba(240,166,61,.18); color: var(--medium); }
+  .badge.High { background: rgba(239,90,90,.18); color: var(--high); }
+  svg { width: 100%; height: 220px; display: block; }
+  .drivers { margin-top: 4px; }
+  .driver-row { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-size: 12.5px; }
+  .driver-row .bar-bg { flex: 1; height: 8px; background: var(--panel-2); border-radius: 4px; overflow: hidden; }
+  .driver-row .bar { height: 100%; background: var(--accent); }
+  .driver-row .name { width: 220px; color: var(--muted); flex-shrink: 0; }
+  .muted { color: var(--muted); }
+  .placeholder { color: var(--muted); text-align: center; padding: 40px 0; }
+  footer { max-width: 1080px; margin: 0 auto; padding: 0 24px 30px; color: var(--muted); font-size: 12px; }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Mzansi CrimeIntel — Research Demo</h1>
+  <span class="sub">Single Random Forest regressor · station-level crime_count forecast · risk derived from the forecast</span>
+</header>
+
+<main>
+  <div class="panel">
+    <h2>Station</h2>
+    <input id="search" placeholder="Search station…" autocomplete="off" />
+    <div id="station-list" class="station-list"></div>
+  </div>
+
+  <div id="content">
+    <div class="placeholder">Select a station on the left to see its municipality/province, history, and forecast.</div>
+  </div>
+</main>
+
+<footer id="model-info">Loading model info…</footer>
+
+<script>
+const API = ''; // same origin
+
+let stations = [];
+let selected = null;
+
+async function jget(path, opts) {
+  const res = await fetch(path, opts);
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).detail || res.statusText);
+  return res.json();
+}
+
+function fmt(n, digits = 0) {
+  if (n === null || n === undefined || Number.isNaN(n)) return '—';
+  return Number(n).toLocaleString(undefined, { maximumFractionDigits: digits });
+}
+
+function riskBadge(level) {
+  return `<span class="badge ${level}">${level}</span>`;
+}
+
+function renderStationList(filter = '') {
+  const listEl = document.getElementById('station-list');
+  const f = filter.trim().toLowerCase();
+  const filtered = stations.filter(s => !f || s.station.includes(f) || (s.loc_mn || '').includes(f));
+  listEl.innerHTML = filtered.slice(0, 300).map(s => `
+    <div class="station-row ${selected === s.station ? 'active' : ''}" data-station="${s.station.replace(/"/g, '&quot;')}">
+      <span>${s.station}</span>
+      <span class="rate">${fmt(s.latest_crime_count)}</span>
+    </div>
+  `).join('');
+  listEl.querySelectorAll('.station-row').forEach(row => {
+    row.addEventListener('click', () => selectStation(row.dataset.station));
+  });
+}
+
+function lineChart(history) {
+  const w = 640, h = 200, pad = 30;
+  const years = history.map(h => h.financial_year);
+  const values = history.map(h => h.crime_count);
+  const max = Math.max(...values) * 1.1 || 1;
+  const min = 0;
+  const stepX = (w - pad * 2) / (values.length - 1 || 1);
+  const points = values.map((v, i) => {
+    const x = pad + i * stepX;
+    const y = h - pad - ((v - min) / (max - min)) * (h - pad * 2);
+    return [x, y];
+  });
+  const path = points.map((p, i) => (i === 0 ? 'M' : 'L') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
+  const area = path + ` L${points[points.length - 1][0]},${h - pad} L${points[0][0]},${h - pad} Z`;
+  const dots = points.map((p, i) =>
+    `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="2.5" fill="#5b8cff"><title>${years[i]}: ${values[i]}</title></circle>`
+  ).join('');
+  const labelEvery = Math.ceil(years.length / 6);
+  const labels = years.map((y, i) => i % labelEvery === 0
+    ? `<text x="${points[i][0].toFixed(1)}" y="${h - 8}" font-size="9" fill="#93a1c2" text-anchor="middle">${y.split('/')[0]}</text>`
+    : '').join('');
+  return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="xMidYMid meet">
+    <path d="${area}" fill="rgba(91,140,255,.12)" stroke="none"/>
+    <path d="${path}" fill="none" stroke="#5b8cff" stroke-width="2"/>
+    ${dots}${labels}
+  </svg>`;
+}
+
+async function selectStation(station) {
+  selected = station;
+  renderStationList(document.getElementById('search').value);
+
+  const content = document.getElementById('content');
+  content.innerHTML = '<div class="placeholder">Loading…</div>';
+
+  try {
+    const [history, prediction] = await Promise.all([
+      jget(`/research/stations/${encodeURIComponent(station)}/history`),
+      jget('/research/predict', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ station }),
+      }),
+    ]);
+
+    const last = history.history[history.history.length - 1];
+
+    content.innerHTML = `
+      <div class="panel" style="margin-bottom:16px">
+        <h2>${history.station}</h2>
+        <div class="grid2">
+          <div class="stat"><div class="label">Local municipality</div><div class="value" style="font-size:16px">${history.loc_mn ?? '—'}</div></div>
+          <div class="stat"><div class="label">Province</div><div class="value" style="font-size:16px">${history.province ?? 'Unknown (unmapped station)'}</div></div>
+        </div>
+      </div>
+
+      <div class="panel" style="margin-bottom:16px">
+        <h2>Historical trend — total crime_count per financial year</h2>
+        ${lineChart(history.history)}
+        <div class="muted" style="margin-top:6px">Latest actual: ${last.financial_year} — ${fmt(last.crime_count)} incidents
+          ${last.crime_rate_per_100k != null ? ` (${fmt(last.crime_rate_per_100k, 1)} per 100k, population ${fmt(last.population)})` : ' (population unknown for this station)'}
+        </div>
+      </div>
+
+      <div class="grid2" style="margin-bottom:16px">
+        <div class="panel">
+          <h2>Forecast — ${prediction.target_financial_year}</h2>
+          <div class="value" style="font-size:32px">${fmt(prediction.predicted_crime_count)}</div>
+          <div class="muted">predicted total crime_count (expm1 of the model's log1p output)</div>
+        </div>
+        <div class="panel">
+          <h2>Risk level</h2>
+          <div style="font-size:22px">${riskBadge(prediction.risk_level)}</div>
+          <div class="muted" style="margin-top:8px">
+            basis: predicted crime_count (${prediction.risk_basis})<br/>
+            thresholds (train-only): Low &lt; ${fmt(prediction.q33)} &le; Medium &lt; ${fmt(prediction.q66)} &le; High<br/>
+            ${prediction.info.predicted_crime_rate_per_100k != null ? `informational rate: ${fmt(prediction.info.predicted_crime_rate_per_100k, 1)} per 100k (not used for risk)` : 'population unknown for this station (informational only)'}
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>Feature importance (Random Forest, this model version)</h2>
+        <div class="drivers">
+          ${prediction.drivers.map(d => `
+            <div class="driver-row">
+              <span class="name">${d.feature}</span>
+              <span class="bar-bg"><span class="bar" style="width:${(d.contribution * 100).toFixed(1)}%"></span></span>
+              <span>${(d.contribution * 100).toFixed(1)}%</span>
+            </div>
+          `).join('')}
+        </div>
+        <div class="muted" style="margin-top:10px">
+          Model inputs used for this forecast — lag1: ${fmt(prediction.info.lag1_used)},
+          rolling_mean_3: ${fmt(prediction.info.rolling_mean_3_used)},
+          based on last actual year ${prediction.last_actual_financial_year} (${fmt(prediction.last_actual_crime_count)} incidents).
+          Station identity is not a model feature.
+        </div>
+      </div>
+    `;
+  } catch (err) {
+    content.innerHTML = `<div class="panel">Error: ${err.message}</div>`;
+  }
+}
+
+async function loadModelInfo() {
+  try {
+    const info = await jget('/research/model-info');
+    const rf = info.test_metrics?.random_forest;
+    const pers = info.test_metrics?.persistence;
+    document.getElementById('model-info').innerHTML = `
+      Model ${info.model_version} · trained on ${fmt(info.training_rows)} station-year rows
+      (financial years ${info.train_year_range[0]}–${info.train_year_range[1]}) · features: ${info.feature_cols.join(', ')}.
+      ${rf && pers ? `Held-out test (2020–2022): Random Forest MAE ${fmt(rf.mae, 1)} / RMSE ${fmt(rf.rmse, 1)} / R² ${rf.r2.toFixed(3)}
+      vs. naive persistence MAE ${fmt(pers.mae, 1)} / RMSE ${fmt(pers.rmse, 1)} / R² ${pers.r2.toFixed(3)}.` : ''}
+      Risk basis: ${info.risk_basis} · thresholds q33=${fmt(info.risk_thresholds.q33)} / q66=${fmt(info.risk_thresholds.q66)}
+      (${info.risk_thresholds.computed_from})
+      Fleet: ${info.risk_distribution_stations} stations —
+      Low ${info.risk_distribution.Low.count} (${info.risk_distribution.Low.percentage}%),
+      Medium ${info.risk_distribution.Medium.count} (${info.risk_distribution.Medium.percentage}%),
+      High ${info.risk_distribution.High.count} (${info.risk_distribution.High.percentage}%).
+    `;
+  } catch (err) {
+    document.getElementById('model-info').textContent = 'Could not load model info: ' + err.message;
+  }
+}
+
+async function init() {
+  const data = await jget('/research/stations');
+  stations = data.stations;
+  renderStationList();
+  document.getElementById('search').addEventListener('input', e => renderStationList(e.target.value));
+  loadModelInfo();
+}
+
+init().catch(err => {
+  document.getElementById('content').innerHTML = `<div class="panel">Failed to load stations: ${err.message}</div>`;
+});
+</script>
+</body>
+</html>

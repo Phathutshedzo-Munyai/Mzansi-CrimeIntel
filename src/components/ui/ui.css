@@ -1,0 +1,65 @@
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.5rem 1rem;
+  border-radius: 4px;
+  border: 1px solid transparent;
+  font-family: var(--font-body);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.btn-primary { background: var(--color-navy); color: #fff; }
+.btn-primary:hover:not(:disabled) { background: #14213b; }
+.btn-secondary { background: transparent; color: var(--color-navy); border-color: var(--color-border); }
+.btn-secondary:hover:not(:disabled) { background: rgba(27, 42, 74, 0.04); }
+.btn-danger { background: var(--risk-high); color: #fff; }
+.btn-danger:hover:not(:disabled) { background: #8f372f; }
+
+.card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 6px;
+  padding: 1.25rem;
+}
+
+/* Risk indicator: a small dot + sentence-case label, not a loud pill --
+   keeps risk colour legible without turning the interface into a wall of
+   coloured badges. */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--color-text);
+}
+.badge::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+.badge-low { color: var(--risk-low); }
+.badge-medium { color: var(--risk-medium); }
+.badge-high { color: var(--risk-high); }
+.badge-neutral { color: var(--color-text-muted); }
+
+.spinner-wrap { display: flex; align-items: center; gap: 0.6rem; color: var(--color-text-muted); font-size: 0.9rem; }
+.spinner {
+  width: 15px; height: 15px; border-radius: 50%;
+  border: 2px solid var(--color-border); border-top-color: var(--color-steel);
+  animation: spin 0.7s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.alert { padding: 0.75rem 1rem; border-radius: 4px; font-size: 0.88rem; border: 1px solid transparent; }
+.alert-info { background: rgba(91, 132, 177, 0.08); color: var(--color-navy); border-color: rgba(91, 132, 177, 0.25); }
+.alert-warning { background: rgba(199, 154, 75, 0.1); color: #7a5a20; border-color: rgba(199, 154, 75, 0.3); }
+.alert-error { background: rgba(168, 67, 60, 0.08); color: var(--risk-high); border-color: rgba(168, 67, 60, 0.25); }
+.alert-success { background: rgba(76, 140, 110, 0.08); color: var(--risk-low); border-color: rgba(76, 140, 110, 0.25); }
