@@ -1,3 +1,11 @@
+# FastAPI backend only -- the frontend is deployed separately to Vercel
+# (see vercel.json / README.md). buildCommand intentionally only installs
+# Python deps (Render's Python environment has no Node/npm); it does not
+# build the frontend. dist/ is committed to the repo from an earlier local
+# `npm run build` and app/main.py will still mount it at "/" here if present
+# -- harmless (Vercel is the real frontend for users), left as-is rather
+# than stripped out, per the "no unnecessary cleanup" instruction this was
+# prepared under.
 services:
   - type: web
     name: mzansi-crimeintel
@@ -8,3 +16,8 @@ services:
     envVars:
       - key: PYTHON_VERSION
         value: 3.13.12
+      # Update this once the Vercel production URL is known, comma-separated
+      # if you also want to allow local dev against this deployed backend:
+      #   http://localhost:5173,https://your-app.vercel.app
+      - key: CORS_ORIGINS
+        value: http://localhost:5173

@@ -14,6 +14,7 @@ Run locally:
 from __future__ import annotations
 
 import logging
+import os
 from pathlib import Path
 
 import numpy as np
@@ -58,13 +59,27 @@ load_dotenv()
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("ml-service")
 
+# Comma-separated allowed origins (CORS_ORIGINS env var) -- explicit list
+# rather than "*" so production only accepts requests from the actual
+# deployed frontend. Defaults to the Vite dev server's own origin so local
+# development works with no .env required; set CORS_ORIGINS in the deployed
+# backend's environment once the Vercel URL is known, e.g.
+#   CORS_ORIGINS=http://localhost:5173,https://your-app.vercel.app
+_DEFAULT_CORS_ORIGINS = "http://localhost:5173"
+CORS_ORIGINS = [
+    origin.strip()
+    for origin in os.environ.get("CORS_ORIGINS", _DEFAULT_CORS_ORIGINS).split(",")
+    if origin.strip()
+]
+
 app = FastAPI(title="Mzansi CrimeIntel ML Service")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=CORS_ORIGINS,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+logger.info("CORS allowed origins: %s", CORS_ORIGINS)
 
 MODELS: LoadedModels | None = None
 EARLIEST_FINANCIAL_YEAR = "2008/09"
