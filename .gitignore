@@ -2,7 +2,7 @@ node_modules/
 # dist/ is intentionally committed (not ignored): Render's Python build
 # environment doesn't have Node/npm, so the frontend is pre-built locally
 # and served as static files by app/main.py in production. Run `npm run
-# build` and commit the result before pushing whenever src/ changes.
+# build` in frontend/ and commit the result before pushing whenever src/ changes.
 .env
 .env.local
 *.tsbuildinfo
@@ -12,5 +12,5 @@ __pycache__/
 .venv/
 venv/
 
-models/*.joblib
-models/current.txt
+backend/models/*.joblib
+backend/models/current.txt

@@ -5,13 +5,20 @@ regressor forecasts station-level `crime_count` from historical patterns (see
 `app/research_train.py` / `app/research_data.py` for the research methodology); risk level
 (Low/Medium/High) is derived from that forecast against fixed, training-only thresholds.
 
+## Repository layout
+
+```
+backend/    FastAPI API + ML model (app/, data/, models/, scripts/, supabase/, requirements.txt)
+frontend/   React + TypeScript + Vite app (src/, dist/, package.json)
+```
+
 ## Architecture
 
 ```
 Vercel
-  |  React + TypeScript + Vite (src/, built to dist/)
+  |  React + TypeScript + Vite (frontend/src/, built to frontend/dist/)
   v
-FastAPI  (app/main.py)
+FastAPI  (backend/app/main.py)
   |  /research/* endpoints
   v
 Random Forest research model (app/research_train.py, app/research_data.py)
@@ -34,29 +41,32 @@ above.
    ```
    python -m venv .venv
    .venv/Scripts/activate        # Windows
-   pip install -r requirements.txt
+   pip install -r backend/requirements.txt
    ```
 2. Install frontend dependencies:
    ```
+   cd frontend
    npm install
    ```
-3. Configure environment variables: copy `.env.example` to `.env` (backend) and set
-   whatever's relevant. For local development, `.env` can stay empty/unset — both the
+3. Configure environment variables: copy `backend/.env.example` to `backend/.env` and
+   `frontend/.env.example` to `frontend/.env`, and set whatever's relevant. For local development, `.env` can stay empty/unset — both the
    backend's `CORS_ORIGINS` and the frontend's `VITE_API_BASE_URL` already default to
    the right local values with nothing configured (see below).
-4. Start FastAPI:
+4. Start FastAPI (from `backend/`):
    ```
+   cd backend
    uvicorn app.main:app --port 8000 --reload
    ```
-5. Start the Vite dev server:
+5. Start the Vite dev server (from `frontend/`):
    ```
+   cd frontend
    npm run dev
    ```
 6. Open `http://localhost:5173`.
 
 ## Environment variables
 
-Names only -- see `.env.example` for details. Never commit real values.
+Names only -- see `backend/.env.example` and `frontend/.env.example` for details. Never commit real values.
 
 | Variable | Used by | Purpose |
 |---|---|---|
@@ -68,8 +78,8 @@ Names only -- see `.env.example` for details. Never commit real values.
 
 ## Data and model files
 
-- `data/*.csv` are tracked in git (a few MB total) and required at runtime.
-- `models/research_model.joblib` is **not** committed (~117MB, gitignored). The backend
+- `backend/data/*.csv` are tracked in git (a few MB total) and required at runtime.
+- `backend/models/research_model.joblib` is **not** committed (~117MB, gitignored). The backend
   trains it automatically at startup if it isn't already on disk (a few seconds, from
   `data/crime_data_with_population.csv`) -- no persistent disk is required on the
   deployment host.
@@ -77,10 +87,10 @@ Names only -- see `.env.example` for details. Never commit real values.
 ## Production deployment
 
 - The GitHub repository is private.
-- The frontend deploys to Vercel (Framework preset: Vite; root directory: repo root;
-  build command: `npm run build`; output directory: `dist`). `vercel.json` adds the SPA
+- The frontend deploys to Vercel (Framework preset: Vite; root directory: `frontend`;
+  build command: `npm run build`; output directory: `dist`). `frontend/vercel.json` adds the SPA
   rewrite React Router needs so routes like `/stations` don't 404 on direct load.
-- FastAPI deploys separately (see `render.yaml`) -- Vercel does not host the Python
+- FastAPI deploys separately (see `render.yaml`, which sets `rootDir: backend`) -- Vercel does not host the Python
   backend.
 - Vercel talks to FastAPI over `VITE_API_BASE_URL`, configured in the Vercel project's
   environment variables once the backend has a live URL.

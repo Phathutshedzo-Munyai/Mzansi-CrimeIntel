@@ -3,7 +3,7 @@ Trains the research Random Forest regressor from data/crime_data_with_population
 and saves it to models/research_model.joblib.
 
 Run from the project root:
-    .venv/Scripts/python.exe scripts/train_research_model.py
+    cd backend && ../.venv/Scripts/python.exe scripts/train_research_model.py
 """
 
 from __future__ import annotations

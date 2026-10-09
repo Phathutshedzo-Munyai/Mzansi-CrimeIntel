@@ -8,6 +8,7 @@ response shape without updating the corresponding edge function.
 Run locally:
     pip install -r requirements.txt
     cp .env.example .env   # fill in DATABASE_URL
+    cd backend
     uvicorn app.main:app --port 8000 --reload
 """
 
@@ -65,7 +66,7 @@ logger = logging.getLogger("ml-service")
 # development works with no .env required; set CORS_ORIGINS in the deployed
 # backend's environment once the Vercel URL is known, e.g.
 #   CORS_ORIGINS=http://localhost:5173,https://your-app.vercel.app
-_DEFAULT_CORS_ORIGINS = "http://localhost:5173"
+_DEFAULT_CORS_ORIGINS = "http://localhost:5173,http://127.0.0.1:5173"
 CORS_ORIGINS = [
     origin.strip()
     for origin in os.environ.get("CORS_ORIGINS", _DEFAULT_CORS_ORIGINS).split(",")
@@ -549,7 +550,7 @@ async def research_model_info():
 
 # Minimal standalone demo dashboard (vanilla JS, no build step) -- kept as a
 # lightweight fallback alongside the real React frontend below.
-app.mount("/demo", StaticFiles(directory="app/static", html=True), name="demo")
+app.mount("/demo", StaticFiles(directory=str(Path(__file__).resolve().parent / "static"), html=True), name="demo")
 
 # The built React frontend (`npm run build` -> dist/), served by this same
 # process so one deployed service covers both the API and the UI -- no
@@ -559,8 +560,8 @@ app.mount("/demo", StaticFiles(directory="app/static", html=True), name="demo")
 # registered win before falling through to this catch-all). Guarded by an
 # existence check so `uvicorn app.main:app --reload` still works locally
 # without running `npm run build` first.
-_DIST_DIR = Path(__file__).resolve().parent.parent / "dist"
+_DIST_DIR = Path(__file__).resolve().parent.parent.parent / "frontend" / "dist"
 if _DIST_DIR.is_dir():
     app.mount("/", StaticFiles(directory=str(_DIST_DIR), html=True), name="frontend")
 else:
-    logger.warning("dist/ not found -- run `npm run build` to serve the React frontend from this service.")
+    logger.warning("frontend/dist/ not found -- run `npm run build` in frontend/ to serve the React frontend from this service.")
