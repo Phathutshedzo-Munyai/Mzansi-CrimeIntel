@@ -3,7 +3,6 @@ import { AppShell } from '@/components/layout/AppShell';
 import { OverviewPage } from '@/routes/OverviewPage';
 import { ProvincesPage } from '@/routes/ProvincesPage';
 import { StationsPage } from '@/routes/StationsPage';
-import { ComparePage } from '@/routes/ComparePage';
 import { NotFoundPage } from '@/routes/NotFoundPage';
 
 // This presentation build reads directly from the FastAPI /research/*
@@ -22,7 +21,6 @@ export function App() {
           <Route path="/" element={<OverviewPage />} />
           <Route path="/provinces" element={<ProvincesPage />} />
           <Route path="/stations" element={<StationsPage />} />
-          <Route path="/compare" element={<ComparePage />} />
         </Route>
         <Route path="*" element={<NotFoundPage />} />
       </Routes>

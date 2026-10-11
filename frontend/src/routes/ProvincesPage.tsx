@@ -37,8 +37,6 @@ export function ProvincesPage() {
 
   return (
     <Card>
-      <h2>Provinces</h2>
-      <p className="muted small">Station counts and risk levels by province.</p>
       <table className="data-table">
         <thead>
           <tr>

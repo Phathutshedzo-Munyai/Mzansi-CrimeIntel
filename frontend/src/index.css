@@ -1,11 +1,14 @@
 :root {
-  --color-bg: #FAFAF8;
+  --color-bg: #F3F5F9;
   --color-surface: #FFFFFF;
   --color-navy: #1B2A4A;
   --color-steel: #5B84B1;
   --color-text: #1B2A4A;
   --color-text-muted: #5B6B85;
   --color-border: rgba(27, 42, 74, 0.12);
+  --shadow-card: 0 1px 2px rgba(27, 42, 74, 0.05), 0 4px 14px rgba(27, 42, 74, 0.05);
+  --radius-card: 10px;
+  --sidebar-width: 236px;
 
   --risk-low: #4C8C6E;
   --risk-medium: #C79A4B;

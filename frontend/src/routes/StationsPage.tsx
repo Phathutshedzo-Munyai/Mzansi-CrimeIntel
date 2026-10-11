@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { fetchStationList } from '@/lib/researchApi';
 import type { ResearchStation } from '@/types/research';
 import { formatNumber, titleCase } from '@/lib/format';
@@ -7,6 +6,8 @@ import { Card } from '@/components/ui/Card';
 import { RiskBadge } from '@/components/ui/Badge';
 import { Spinner } from '@/components/ui/Spinner';
 import { Alert } from '@/components/ui/Alert';
+import { StationCard } from '@/components/station/StationCard';
+import { useStationCard } from '@/components/station/useStationCard';
 import './tables.css';
 
 export function StationsPage() {
@@ -29,13 +30,15 @@ export function StationsPage() {
     return [...list].sort((a, b) => a.station.localeCompare(b.station));
   }, [stations, search]);
 
+  const order = useMemo(() => filtered.map((s) => s.station), [filtered]);
+  const { selected, open, cardProps } = useStationCard(order);
+
   if (error) return <Alert kind="error">{error}</Alert>;
   if (!stations) return <Spinner label="Loading stations…" />;
 
   return (
     <Card>
-      <h2>Stations</h2>
-      <p className="muted small">{formatNumber(stations.length)} police stations. Select a station on the Overview map to view its forecast.</p>
+      <p className="muted small">{formatNumber(stations.length)} police stations. Click a station to open its forecast card.</p>
       <input
         className="table-search"
         placeholder="Search station or municipality…"
@@ -53,9 +56,9 @@ export function StationsPage() {
         </thead>
         <tbody>
           {filtered.slice(0, 500).map((s) => (
-            <tr key={s.station}>
+            <tr key={s.station} className={`clickable-row ${selected === s.station ? 'active' : ''}`} onClick={() => open(s.station)}>
               <td>
-                <Link to={`/?station=${encodeURIComponent(s.station)}`}>{titleCase(s.station)}</Link>
+                <button className="row-link">{titleCase(s.station)}</button>
               </td>
               <td>{titleCase(s.loc_mn)}</td>
               <td>{s.province ?? '—'}</td>
@@ -65,6 +68,7 @@ export function StationsPage() {
         </tbody>
       </table>
       {filtered.length > 500 && <p className="muted small">Showing the first 500 of {formatNumber(filtered.length)} matching stations.</p>}
+      {cardProps && <StationCard {...cardProps} stations={stations} />}
     </Card>
   );
 }

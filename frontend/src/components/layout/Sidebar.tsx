@@ -1,45 +1,56 @@
+import type { ReactNode } from 'react';
 import { NavLink } from 'react-router-dom';
-import { useAuth } from '@/context/AuthContext';
 import './layout.css';
 
-const NAV_ITEMS = [
-  { to: '/', label: 'Dashboard', end: true },
-  // Later phases: /map, /predict, /history, station/province/municipality browsing
-];
+const icon = (path: ReactNode) => (
+  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    {path}
+  </svg>
+);
 
-const ADMIN_NAV_ITEMS: { to: string; label: string }[] = [
-  // Later phase: /admin/dataset, /admin/retrain, /admin/audit-log
+export const NAV_ITEMS = [
+  {
+    to: '/',
+    label: 'Overview',
+    end: true,
+    description: 'National risk map and station forecasts',
+    icon: icon(<><rect x="3" y="3" width="7" height="9" rx="1.5" /><rect x="14" y="3" width="7" height="5" rx="1.5" /><rect x="14" y="12" width="7" height="9" rx="1.5" /><rect x="3" y="16" width="7" height="5" rx="1.5" /></>),
+  },
+  {
+    to: '/provinces',
+    label: 'Provinces',
+    end: false,
+    description: 'Station counts and risk levels by province',
+    icon: icon(<><path d="M9 4 3 6.5v13.5l6-2.5 6 2.5 6-2.5V4l-6 2.5L9 4Z" /><path d="M9 4v13.5M15 6.5V20" /></>),
+  },
+  {
+    to: '/stations',
+    label: 'Stations',
+    end: false,
+    description: 'Every police station with its forecast risk level',
+    icon: icon(<><path d="M12 3 4 6v5c0 5 3.4 8.6 8 10 4.6-1.4 8-5 8-10V6l-8-3Z" /><path d="m9 12 2 2 4-4" /></>),
+  },
 ];
 
 export function Sidebar() {
-  const { role } = useAuth();
-
   return (
-    <nav className="sidebar">
-      <div className="sidebar-brand">Mzansi CrimeIntel</div>
-      <ul className="sidebar-nav">
+    <aside className="sidebar">
+      <div className="sidebar-brand">
+        <span className="sidebar-logo" aria-hidden>MC</span>
+        <span className="sidebar-brand-text">
+          <span className="sidebar-title">Mzansi CrimeIntel</span>
+          <span className="sidebar-tagline">Crime forecasting</span>
+        </span>
+      </div>
+      <nav className="sidebar-nav" aria-label="Main">
         {NAV_ITEMS.map((item) => (
-          <li key={item.to}>
-            <NavLink to={item.to} end={item.end} className={({ isActive }) => (isActive ? 'active' : '')}>
-              {item.label}
-            </NavLink>
-          </li>
+          <NavLink key={item.to} to={item.to} end={item.end} className={({ isActive }) => (isActive ? 'active' : '')}>
+            {item.icon}
+            <span>{item.label}</span>
+          </NavLink>
         ))}
-      </ul>
-      {role === 'admin' && ADMIN_NAV_ITEMS.length > 0 && (
-        <>
-          <div className="sidebar-section-label">Admin</div>
-          <ul className="sidebar-nav">
-            {ADMIN_NAV_ITEMS.map((item) => (
-              <li key={item.to}>
-                <NavLink to={item.to} className={({ isActive }) => (isActive ? 'active' : '')}>
-                  {item.label}
-                </NavLink>
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-    </nav>
+      </nav>
+      <div className="sidebar-footer">Decision support for South African police stations. Forecasts are estimates.</div>
+    </aside>
   );
 }

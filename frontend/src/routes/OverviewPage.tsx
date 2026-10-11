@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
 import { fetchModelInfo, fetchStationList } from '@/lib/researchApi';
 import type { ResearchModelInfo, ResearchStation, RiskLevel } from '@/types/research';
 import { formatNumber, titleCase } from '@/lib/format';
@@ -7,7 +6,8 @@ import { Card } from '@/components/ui/Card';
 import { Spinner } from '@/components/ui/Spinner';
 import { Alert } from '@/components/ui/Alert';
 import { StationRiskMap } from '@/components/map/StationRiskMap';
-import { StationPanel } from '@/components/station/StationPanel';
+import { StationCard } from '@/components/station/StationCard';
+import { useStationCard } from '@/components/station/useStationCard';
 import './overview.css';
 
 export function OverviewPage() {
@@ -18,8 +18,6 @@ export function OverviewPage() {
   const [search, setSearch] = useState('');
   const [provinceFilter, setProvinceFilter] = useState('');
   const [riskFilter, setRiskFilter] = useState<RiskLevel | ''>('');
-  const [searchParams] = useSearchParams();
-  const [selectedStation, setSelectedStation] = useState<string | null>(searchParams.get('station'));
 
   useEffect(() => {
     Promise.all([fetchStationList(), fetchModelInfo()])
@@ -46,6 +44,9 @@ export function OverviewPage() {
     });
   }, [stations, search, provinceFilter, riskFilter]);
 
+  const order = useMemo(() => filtered.map((s) => s.station), [filtered]);
+  const { selected: selectedStation, open: openStation, cardProps } = useStationCard(order);
+
   if (error) return <Alert kind="error">{error}</Alert>;
   if (!stations || !modelInfo) return <Spinner label="Loading national overview…" />;
 
@@ -54,31 +55,27 @@ export function OverviewPage() {
 
   return (
     <div className="overview">
-      <div className="summary-bar">
-        <div className="summary-item">
-          <div className="summary-value">{formatNumber(stations.length)}</div>
-          <div className="summary-label">Police stations</div>
+      <div className="kpi-row">
+        <div className="kpi">
+          <div className="kpi-label">Police stations</div>
+          <div className="kpi-value">{formatNumber(stations.length)}</div>
+          <div className="kpi-caption">Latest data {latestYear ? `${latestYear}/${String(latestYear + 1).slice(2)}` : '—'}</div>
         </div>
-        <div className="summary-divider" />
-        <div className="summary-item">
-          <div className="summary-value risk-high">{formatNumber(dist.High.count)}</div>
-          <div className="summary-label">High risk</div>
-        </div>
-        <div className="summary-divider" />
-        <div className="summary-item">
-          <div className="summary-value risk-medium">{formatNumber(dist.Medium.count)}</div>
-          <div className="summary-label">Medium risk</div>
-        </div>
-        <div className="summary-divider" />
-        <div className="summary-item">
-          <div className="summary-value risk-low">{formatNumber(dist.Low.count)}</div>
-          <div className="summary-label">Low risk</div>
-        </div>
-        <div className="summary-divider" />
-        <div className="summary-item">
-          <div className="summary-value">{latestYear ? `${latestYear}/${String(latestYear + 1).slice(2)}` : '—'}</div>
-          <div className="summary-label">Latest data</div>
-        </div>
+        {(['High', 'Medium', 'Low'] as const).map((level) => (
+          <button
+            key={level}
+            className={`kpi kpi--risk kpi--${level.toLowerCase()} ${riskFilter === level ? 'active' : ''}`}
+            onClick={() => setRiskFilter(riskFilter === level ? '' : level)}
+            aria-pressed={riskFilter === level}
+          >
+            <div className="kpi-label">{level} risk</div>
+            <div className="kpi-value">{formatNumber(dist[level].count)}</div>
+            <div className="kpi-meter"><span style={{ width: `${dist[level].percentage}%` }} /></div>
+            <div className="kpi-caption">
+              {formatNumber(dist[level].percentage, 0)}% of stations · {riskFilter === level ? 'click to clear' : 'click to filter'}
+            </div>
+          </button>
+        ))}
       </div>
 
       <div className="overview-body">
@@ -108,7 +105,7 @@ export function OverviewPage() {
               <button
                 key={s.station}
                 className={`finder-row ${selectedStation === s.station ? 'active' : ''}`}
-                onClick={() => setSelectedStation(s.station)}
+                onClick={() => openStation(s.station)}
               >
                 <span className={`finder-dot risk-dot-${(s.risk_level ?? 'neutral').toLowerCase()}`} />
                 <span className="finder-name">{titleCase(s.station)}</span>
@@ -120,24 +117,19 @@ export function OverviewPage() {
 
         <Card className="map-card">
           <div className="map-legend">
+            <span className="legend-hint">Click a station to open its forecast card</span>
             <span className="legend-title">Risk level</span>
             <span className="legend-item"><span className="legend-dot risk-dot-low" /> Low</span>
             <span className="legend-item"><span className="legend-dot risk-dot-medium" /> Medium</span>
             <span className="legend-item"><span className="legend-dot risk-dot-high" /> High</span>
           </div>
           <div className="map-container">
-            <StationRiskMap stations={filtered} selectedStation={selectedStation} onSelectStation={setSelectedStation} />
+            <StationRiskMap stations={filtered} selectedStation={selectedStation} onSelectStation={openStation} />
           </div>
         </Card>
       </div>
 
-      {selectedStation ? (
-        <StationPanel station={selectedStation} />
-      ) : (
-        <Card>
-          <p className="muted">Select a station on the map or from the list to see its forecast and risk level.</p>
-        </Card>
-      )}
+      {cardProps && <StationCard {...cardProps} stations={stations} />}
     </div>
   );
 }
