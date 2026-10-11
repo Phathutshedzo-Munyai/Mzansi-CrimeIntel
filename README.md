@@ -70,7 +70,7 @@ Names only -- see `backend/.env.example` and `frontend/.env.example` for details
 
 | Variable | Used by | Purpose |
 |---|---|---|
-| `VITE_API_BASE_URL` | frontend | Backend URL the frontend calls. Empty locally (defaults to `http://127.0.0.1:8000` in dev); **required** in Vercel, set to the deployed FastAPI URL. |
+| `VITE_API_BASE_URL` | frontend | Backend URL the frontend calls. Leave empty locally (the Vite dev server proxies `/research/*` to `http://127.0.0.1:8000`); **required** in Vercel, set to the deployed FastAPI URL. |
 | `CORS_ORIGINS` | backend | Comma-separated allowed origins. Empty locally (defaults to `http://localhost:5173`); set to include the Vercel domain in production. |
 | `DATABASE_URL` | backend | Only needed by the dormant legacy DB-backed endpoints. Not required for `/research/*`. |
 | `MODEL_DIR` | backend | Only used by the legacy DB-backed training path. |

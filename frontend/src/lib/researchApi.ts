@@ -3,16 +3,15 @@
 // entirely (no project is configured; see src/lib/api.ts for the original
 // DB-backed data layer, left untouched and unused for now).
 //
-// Base URL resolution: VITE_API_BASE_URL always wins if set. Otherwise, in
-// dev (`npm run dev`, a separate Vite server on :5173) it falls back to
-// http://127.0.0.1:8000, the address app/main.py listens on locally. In a
-// production build it defaults to '' (same origin) because app/main.py
-// serves the built frontend itself (see the app.mount("/", ...) at the
-// bottom of app/main.py) -- API and frontend share one deployed origin.
+// Base URL resolution: VITE_API_BASE_URL wins if set to a non-empty value
+// (e.g. the deployed FastAPI URL on Vercel). Otherwise requests go to the
+// same origin: in dev, Vite's proxy (vite.config.ts) forwards /research/* to
+// FastAPI on 127.0.0.1:8000; in a production build served by app/main.py
+// itself (the app.mount("/", ...) at the bottom), API and frontend already
+// share one origin.
 import type { ResearchModelInfo, ResearchPrediction, ResearchStation, ResearchStationHistory } from '@/types/research';
 
-const API_BASE =
-  (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? (import.meta.env.DEV ? 'http://127.0.0.1:8000' : '');
+const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) || '';
 
 async function getJson<T>(path: string): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`);
