@@ -75,5 +75,10 @@ export interface ResearchModelInfo {
   risk_thresholds: { q33: number; q66: number; computed_from: string };
   risk_distribution: Record<RiskLevel, { count: number; percentage: number }>;
   risk_distribution_stations: number;
-  test_metrics: unknown;
+  test_metrics: {
+    random_forest: { mae: number; rmse: number; r2: number };
+    persistence: { mae: number; rmse: number; r2: number };
+    test_rows: number;
+    test_year_range: [number, number];
+  };
 }

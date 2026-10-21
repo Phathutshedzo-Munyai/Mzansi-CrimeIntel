@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { fetchStationForecast, fetchStationHistory } from '@/lib/researchApi';
 import type { ResearchPrediction, ResearchStation, ResearchStationHistory } from '@/types/research';
-import { formatNumber, shortFinancialYear, titleCase } from '@/lib/format';
+import { formatNumber, formatPercent, shortFinancialYear, titleCase } from '@/lib/format';
+import { municipalRates, percentChange } from '@/lib/summary';
 import { RiskBadge } from '@/components/ui/Badge';
 import { Spinner } from '@/components/ui/Spinner';
 import { Alert } from '@/components/ui/Alert';
@@ -13,6 +14,8 @@ interface StationCardProps {
   station: string;
   /** All stations, for the provincial/national ranking. */
   stations: ResearchStation[];
+  /** Risk cut-offs, drawn on the trend chart. */
+  thresholds?: { q33: number; q66: number };
   onClose: () => void;
   /** Step through the list the station was picked from; omitted at the ends. */
   onPrev?: () => void;
@@ -21,10 +24,9 @@ interface StationCardProps {
   position?: string;
 }
 
-// Everything about one station in a single modal card, so the user never has
-// to scroll past the map to find the forecast. Uses a native <dialog> so it
-// sits above the Leaflet map, traps focus and closes on Esc for free.
-export function StationCard({ station, stations, onClose, onPrev, onNext, position }: StationCardProps) {
+// Everything about one station in a single modal card. Uses a native <dialog>
+// so it sits above the Leaflet map, traps focus and closes on Esc for free.
+export function StationCard({ station, stations, thresholds, onClose, onPrev, onNext, position }: StationCardProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [history, setHistory] = useState<ResearchStationHistory | null>(null);
   const [historyError, setHistoryError] = useState<string | null>(null);
@@ -45,11 +47,11 @@ export function StationCard({ station, stations, onClose, onPrev, onNext, positi
 
     fetchStationHistory(station)
       .then((data) => !cancelled && setHistory(data))
-      .catch(() => !cancelled && setHistoryError('We could not load the station information at this time.'));
+      .catch(() => !cancelled && setHistoryError('The recorded figures for this station did not load.'));
 
     fetchStationForecast(station)
       .then((data) => !cancelled && setPrediction(data))
-      .catch(() => !cancelled && setPredictionError('The latest forecast could not be retrieved.'));
+      .catch(() => !cancelled && setPredictionError('The forecast for this station did not load.'));
 
     return () => {
       cancelled = true;
@@ -67,10 +69,8 @@ export function StationCard({ station, stations, onClose, onPrev, onNext, positi
   }, [onPrev, onNext]);
 
   const location = history ?? prediction;
-  const change =
-    prediction && prediction.last_actual_crime_count > 0
-      ? (prediction.predicted_crime_count - prediction.last_actual_crime_count) / prediction.last_actual_crime_count
-      : null;
+  const change = prediction ? percentChange(prediction.last_actual_crime_count, prediction.predicted_crime_count) : null;
+  const t = thresholds ?? (prediction ? { q33: prediction.q33, q66: prediction.q66 } : undefined);
 
   return (
     <dialog
@@ -84,63 +84,73 @@ export function StationCard({ station, stations, onClose, onPrev, onNext, positi
       <div className="station-card">
         <header className="sc-header">
           <div>
+            <p className="kicker">{location?.province ?? ' '}</p>
             <h2 id="station-card-title" className="station-name">{titleCase(station)}</h2>
             <p className="station-location">
-              {location ? `${titleCase(location.loc_mn)} · ${location.province ?? 'Province unknown'}` : ' '}
+              {location
+                ? location.dc_mn && location.dc_mn !== location.loc_mn
+                  ? `${titleCase(location.loc_mn)} · ${titleCase(location.dc_mn)} district`
+                  : `${titleCase(location.loc_mn)} metro`
+                : ' '}
             </p>
           </div>
-          <div className="sc-header-actions">
-            {prediction && <span className="sc-risk"><RiskBadge level={prediction.risk_level} /> risk</span>}
-            <button className="sc-icon-btn" onClick={onClose} aria-label="Close">×</button>
-          </div>
+          <button className="sc-close" onClick={onClose} aria-label="Close">
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" strokeWidth="1.6" /></svg>
+          </button>
         </header>
 
         {predictionError ? (
-          <Alert kind="error">Forecast unavailable. {predictionError}</Alert>
+          <Alert kind="error">{predictionError}</Alert>
         ) : prediction ? (
-          <div className="sc-stats">
-            <div className="sc-stat sc-stat--primary">
-              <div className="metric-label">Forecast {shortFinancialYear(prediction.target_financial_year)}</div>
-              <div className="metric-value--large">{formatNumber(prediction.predicted_crime_count)}</div>
-              <div className="metric-caption">expected recorded crimes</div>
+          <dl className="sc-stats">
+            <div>
+              <dt>Forecast, {shortFinancialYear(prediction.target_financial_year)}</dt>
+              <dd className="sc-stat-lead">{formatNumber(prediction.predicted_crime_count)}</dd>
             </div>
-            <div className="sc-stat">
-              <div className="metric-label">Actual {shortFinancialYear(prediction.last_actual_financial_year)}</div>
-              <div className="metric-value">{formatNumber(prediction.last_actual_crime_count)}</div>
-              <div className="metric-caption">previous year</div>
+            <div>
+              <dt>Recorded, {shortFinancialYear(prediction.last_actual_financial_year)}</dt>
+              <dd>{formatNumber(prediction.last_actual_crime_count)}</dd>
             </div>
-            <div className="sc-stat">
-              <div className="metric-label">Change</div>
-              <div className={`metric-value ${change === null ? '' : change > 0 ? 'sc-up' : 'sc-down'}`}>
-                {change === null ? '—' : `${change > 0 ? '▲' : '▼'} ${formatNumber(Math.abs(change) * 100, 1)}%`}
-              </div>
-              <div className="metric-caption">vs previous year</div>
+            <div>
+              <dt>Change</dt>
+              <dd className={change === null ? '' : change > 0 ? 'up' : 'down'}>{formatPercent(change)}</dd>
             </div>
-            <div className="sc-stat">
-              <div className="metric-label">Rate per 100k</div>
-              <div className="metric-value">{formatNumber(prediction.info.predicted_crime_rate_per_100k, 0)}</div>
-              <div className="metric-caption">forecast, by population</div>
+            <div>
+              <dt>Municipality, per 100k</dt>
+              <dd>{formatNumber(prediction.loc_mn ? municipalRates(stations).get(prediction.loc_mn) : null, 0)}</dd>
             </div>
-          </div>
+            <div>
+              <dt>Risk level</dt>
+              <dd><RiskBadge level={prediction.risk_level} /></dd>
+            </div>
+          </dl>
         ) : (
           <div className="sc-stats sc-stats--loading"><Spinner label="Loading forecast…" /></div>
         )}
 
         <div className="sc-body">
-          <section className="sc-section">
-            <h3>Crime trend</h3>
-            <p className="muted small">Total recorded crime by financial year</p>
+          <section>
+            <h3>Recorded crime by year</h3>
             {historyError ? (
-              <Alert kind="error">Station data unavailable. {historyError}</Alert>
+              <Alert kind="error">{historyError}</Alert>
             ) : history ? (
-              <CrimeTrendChart history={history.history} />
+              <CrimeTrendChart
+                history={history.history}
+                thresholds={t}
+                forecast={prediction ? { financialYear: prediction.target_financial_year, value: prediction.predicted_crime_count } : undefined}
+              />
             ) : (
               <Spinner label="Loading history…" />
             )}
+            <p className="sc-chart-key">
+              <span className="sc-key-line" /> Recorded
+              <span className="sc-key-forecast" /> Forecast
+              <span className="sc-key-threshold" /> Risk cut-off
+            </p>
           </section>
 
-          <section className="sc-section">
-            <h3>At a glance</h3>
+          <section>
+            <h3>In context</h3>
             {prediction || history ? (
               <ul className="sc-facts">
                 {prediction && <li>{riskReason(prediction)}</li>}
@@ -150,21 +160,20 @@ export function StationCard({ station, stations, onClose, onPrev, onNext, positi
             ) : (
               !predictionError && <Spinner label="Loading…" />
             )}
+            {prediction && (
+              <div className={`sc-attention sc-attention--${prediction.risk_level.toLowerCase()}`}>
+                <h4>Suggested response</h4>
+                <p>{prediction.recommended_attention}</p>
+              </div>
+            )}
           </section>
         </div>
 
-        {prediction && (
-          <div className={`sc-attention sc-attention--${prediction.risk_level.toLowerCase()}`}>
-            <div className="metric-label">Recommended attention</div>
-            <p>{prediction.recommended_attention}</p>
-          </div>
-        )}
-
         {(onPrev || onNext) && (
           <footer className="sc-footer">
-            <button className="btn btn-secondary" onClick={onPrev} disabled={!onPrev}>← Previous</button>
+            <button className="sc-step" onClick={onPrev} disabled={!onPrev}>← Previous</button>
             {position && <span className="muted small">{position}</span>}
-            <button className="btn btn-secondary" onClick={onNext} disabled={!onNext}>Next →</button>
+            <button className="sc-step" onClick={onNext} disabled={!onNext}>Next →</button>
           </footer>
         )}
       </div>

@@ -1,89 +1,63 @@
-/* Dashboard shell: fixed navigation on the left, page content on the right. */
-.app-shell {
-  min-height: 100vh;
-  background: var(--color-bg);
-  display: grid;
-  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
-}
+.app-shell { min-height: 100vh; display: flex; flex-direction: column; }
 
-.sidebar {
-  position: sticky;
-  top: 0;
-  height: 100vh;
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
-  padding: 1.25rem 0.85rem;
-  background: var(--color-navy);
-  color: rgba(255, 255, 255, 0.72);
-}
-
-.sidebar-brand { display: flex; align-items: center; gap: 0.7rem; padding: 0 0.5rem; }
-.sidebar-logo {
-  width: 36px; height: 36px; flex-shrink: 0;
-  display: grid; place-items: center;
-  border-radius: 9px;
-  background: var(--color-steel);
-  color: #fff;
-  font-weight: 700;
-  font-size: 0.8rem;
-  letter-spacing: 0.02em;
-}
-.sidebar-brand-text { display: flex; flex-direction: column; min-width: 0; }
-.sidebar-title { font-family: var(--font-heading); font-size: 1.1rem; color: #fff; line-height: 1.2; }
-.sidebar-tagline { font-size: 0.74rem; color: rgba(255, 255, 255, 0.55); }
-
-.sidebar-nav { display: flex; flex-direction: column; gap: 0.2rem; }
-.sidebar-nav a {
+.masthead { background: var(--paper); border-bottom: 1px solid var(--ink); }
+.masthead-inner {
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 0 2rem;
+  height: 56px;
   display: flex;
   align-items: center;
-  gap: 0.7rem;
-  padding: 0.6rem 0.75rem;
-  border-radius: 8px;
-  color: inherit;
+  gap: 2.5rem;
+}
+
+.wordmark {
+  font-family: var(--font-heading);
+  font-size: 1.35rem;
+  font-weight: 600;
+  color: var(--ink);
   text-decoration: none;
-  font-size: 0.9rem;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+.wordmark span { font-style: italic; font-weight: 500; }
+
+.masthead-nav { display: flex; gap: 1.75rem; height: 100%; }
+.masthead-nav a {
+  display: flex;
+  align-items: center;
+  color: var(--ink-2);
+  text-decoration: none;
+  font-size: 0.92rem;
   font-weight: 500;
-  transition: background-color 0.15s ease, color 0.15s ease;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -1px;
 }
-.sidebar-nav a:hover { background: rgba(255, 255, 255, 0.07); color: #fff; }
-.sidebar-nav a.active { background: rgba(255, 255, 255, 0.12); color: #fff; box-shadow: inset 3px 0 0 var(--color-steel); }
+.masthead-nav a:hover { color: var(--ink); }
+.masthead-nav a.active { color: var(--ink); border-bottom-color: var(--ink); }
 
-.sidebar-footer {
-  margin-top: auto;
-  padding: 0 0.5rem;
-  font-size: 0.74rem;
-  line-height: 1.45;
-  color: rgba(255, 255, 255, 0.45);
+.app-content { flex: 1; width: 100%; max-width: 1320px; margin: 0 auto; padding: 2rem 2rem 3rem; }
+
+.colophon { border-top: 1px solid var(--rule); }
+.colophon p {
+  max-width: 1320px;
+  margin: 0 auto;
+  padding: 1.25rem 2rem 2rem;
+  font-size: 0.82rem;
+  color: var(--ink-2);
 }
 
-.app-main { min-width: 0; display: flex; flex-direction: column; }
+/* Page heading used by the table pages. */
+.page-head { margin-bottom: 1.5rem; max-width: 760px; }
+.page-head h1 { font-size: 2rem; margin: 0 0 0.4rem; }
+.page-head p { color: var(--ink-2); margin: 0; }
 
-.page-header { padding: 1.5rem 2rem 0; max-width: 1400px; width: 100%; margin: 0 auto; }
-.page-header h1 { font-size: 1.7rem; margin: 0; }
-.page-header p { margin: 0.15rem 0 0; color: var(--color-text-muted); font-size: 0.9rem; }
-
-.app-content { flex: 1; padding: 1.25rem 2rem 2.5rem; max-width: 1400px; width: 100%; margin: 0 auto; }
-
-/* Narrow screens: the sidebar becomes a top bar. */
-@media (max-width: 860px) {
-  .app-shell { grid-template-columns: minmax(0, 1fr); }
-  .sidebar {
-    position: sticky;
-    z-index: 1100;
-    height: auto;
-    flex-direction: row;
-    align-items: center;
-    gap: 0.75rem;
-    padding: 0.6rem 1rem;
-    overflow-x: auto;
-  }
-  .sidebar-brand { padding: 0; }
-  .sidebar-brand-text, .sidebar-footer { display: none; }
-  .sidebar-nav { flex-direction: row; }
-  .sidebar-nav a { padding: 0.45rem 0.65rem; white-space: nowrap; }
-  .sidebar-nav a.active { box-shadow: inset 0 -2px 0 var(--color-steel); }
-  .page-header { padding: 1rem 1rem 0; }
-  .page-header h1 { font-size: 1.4rem; }
-  .app-content { padding: 1rem 1rem 2rem; }
+@media (max-width: 720px) {
+  .masthead-inner { padding: 0 1rem; gap: 1.25rem; }
+  .wordmark { font-size: 1.15rem; }
+  .masthead-nav { gap: 1rem; }
+  .masthead-nav a { font-size: 0.88rem; }
+  .app-content { padding: 1.25rem 1rem 2rem; }
+  .colophon p { padding: 1rem; }
+  .page-head h1 { font-size: 1.6rem; }
 }

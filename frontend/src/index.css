@@ -1,21 +1,29 @@
 :root {
-  --color-bg: #F3F5F9;
-  --color-surface: #FFFFFF;
-  --color-navy: #1B2A4A;
-  --color-steel: #5B84B1;
-  --color-text: #1B2A4A;
-  --color-text-muted: #5B6B85;
-  --color-border: rgba(27, 42, 74, 0.12);
-  --shadow-card: 0 1px 2px rgba(27, 42, 74, 0.05), 0 4px 14px rgba(27, 42, 74, 0.05);
-  --radius-card: 10px;
-  --sidebar-width: 236px;
+  --paper: #F6F4EF;
+  --surface: #FFFFFF;
+  --ink: #1C1F23;
+  --ink-2: #565C64;
+  --ink-3: #8A8F96;
+  --rule: #DCD7CC;
+  --rule-soft: #E9E5DC;
+  --accent: #1F4E5F;
+  --accent-wash: rgba(31, 78, 95, 0.08);
 
-  --risk-low: #4C8C6E;
-  --risk-medium: #C79A4B;
-  --risk-high: #A8433C;
+  --risk-low: #5E8C6A;
+  --risk-medium: #D09A3E;
+  --risk-high: #B5412E;
 
   --font-heading: 'Newsreader', Georgia, serif;
   --font-body: 'Public Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+
+  /* Older names, still used by the legacy login/alert styles. */
+  --color-bg: var(--paper);
+  --color-surface: var(--surface);
+  --color-navy: var(--ink);
+  --color-steel: var(--accent);
+  --color-text: var(--ink);
+  --color-text-muted: var(--ink-2);
+  --color-border: var(--rule);
 }
 
 * { box-sizing: border-box; }
@@ -23,10 +31,12 @@
 body {
   margin: 0;
   font-family: var(--font-body);
-  color: var(--color-text);
-  background: var(--color-bg);
+  color: var(--ink);
+  background: var(--paper);
   font-size: 15px;
   line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
 }
 
 h1, h2, h3, h4 {
@@ -34,11 +44,47 @@ h1, h2, h3, h4 {
   font-weight: 500;
   margin: 0 0 0.35rem;
   letter-spacing: -0.01em;
+  line-height: 1.2;
 }
 
 p { margin: 0 0 0.75rem; }
 
-a { color: var(--color-steel); }
+a { color: var(--accent); }
+
+input, select, button { font: inherit; color: inherit; }
+
+input[type='search'], .field, select.field {
+  height: 36px;
+  padding: 0 0.7rem;
+  border: 1px solid var(--rule);
+  border-radius: 2px;
+  background: var(--surface);
+  font-size: 0.9rem;
+}
+input[type='search']:focus, .field:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
+
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.muted { color: var(--ink-2); }
+.small { font-size: 0.85rem; }
+
+.kicker {
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+  margin: 0 0 0.4rem;
+}
+
+.up { color: var(--risk-high); }
+.down { color: var(--risk-low); }
+
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.dot-low { background: var(--risk-low); }
+.dot-medium { background: var(--risk-medium); }
+.dot-high { background: var(--risk-high); }
+.dot-neutral { background: var(--ink-3); }
 
 .login-page {
   min-height: 100vh;
@@ -48,13 +94,12 @@ a { color: var(--color-steel); }
   padding: 1rem;
 }
 .login-card { width: 100%; max-width: 360px; }
-.login-subtitle { color: var(--color-text-muted); font-size: 0.9rem; margin-bottom: 1rem; }
+.login-subtitle { color: var(--ink-2); font-size: 0.9rem; margin-bottom: 1rem; }
 .login-form { display: flex; flex-direction: column; gap: 0.9rem; }
-.login-form label { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.85rem; font-weight: 600; color: var(--color-text); }
+.login-form label { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.85rem; font-weight: 600; }
 .login-form input {
   padding: 0.55rem 0.7rem;
-  border: 1px solid var(--color-border);
-  border-radius: 4px;
+  border: 1px solid var(--rule);
+  border-radius: 2px;
   font-size: 0.9rem;
-  font-family: var(--font-body);
 }
