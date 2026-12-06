@@ -1,5 +1,7 @@
 # Mzansi CrimeIntel
 
+> BSc (Honours) Computer Science research project, University of the Western Cape (2026).
+
 Crime analysis and forecasting for South African police stations. A single Random Forest
 regressor forecasts station-level `crime_count` from historical patterns (see
 `app/research_train.py` / `app/research_data.py` for the research methodology); risk level
@@ -86,7 +88,6 @@ Names only -- see `backend/.env.example` and `frontend/.env.example` for details
 
 ## Production deployment
 
-- The GitHub repository is private.
 - The frontend deploys to Vercel (Framework preset: Vite; root directory: `frontend`;
   build command: `npm run build`; output directory: `dist`). `frontend/vercel.json` adds the SPA
   rewrite React Router needs so routes like `/stations` don't 404 on direct load.
@@ -99,6 +100,3 @@ Names only -- see `backend/.env.example` and `frontend/.env.example` for details
 - Pushing to the main branch triggers a Vercel deployment automatically once the GitHub
   repo is connected (and, separately, a Render deployment if auto-deploy is enabled
   there too).
-
-This describes the intended deployment; as of this commit the project has not yet been
-pushed to GitHub or connected to Vercel/Render.
