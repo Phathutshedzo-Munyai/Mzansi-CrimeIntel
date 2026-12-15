@@ -1,8 +1,10 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
-import { supabase } from '@/lib/supabase';
+import { supabase, supabaseConfigured } from '@/lib/supabase';
 
 interface AuthState {
+  /** False when no Supabase project is configured: nobody can sign in. */
+  configured: boolean;
   session: Session | null;
   user: User | null;
   role: 'user' | 'admin' | null;
@@ -16,13 +18,15 @@ const AuthContext = createContext<AuthState | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [role, setRole] = useState<'user' | 'admin' | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [sessionLoading, setSessionLoading] = useState(supabaseConfigured);
+  const [roleLoading, setRoleLoading] = useState(false);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session);
-      setLoading(false);
-    });
+    if (!supabaseConfigured) return;
+    supabase.auth
+      .getSession()
+      .then(({ data }) => setSession(data.session))
+      .finally(() => setSessionLoading(false));
 
     const { data: listener } = supabase.auth.onAuthStateChange((_event, newSession) => {
       setSession(newSession);
@@ -35,25 +39,37 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setRole(null);
       return;
     }
+    let cancelled = false;
+    setRoleLoading(true);
     supabase
       .from('profiles')
       .select('role')
       .eq('id', session.user.id)
       .maybeSingle()
-      .then(({ data }) => setRole((data?.role as 'user' | 'admin') ?? 'user'));
+      .then(({ data }) => {
+        if (cancelled) return;
+        // Anything but an explicit admin row is an ordinary user.
+        setRole((data?.role as 'user' | 'admin') ?? 'user');
+        setRoleLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [session?.user?.id]);
 
   const value: AuthState = {
+    configured: supabaseConfigured,
     session,
     user: session?.user ?? null,
     role,
-    loading,
+    loading: sessionLoading || roleLoading,
     signIn: async (email, password) => {
+      if (!supabaseConfigured) return { error: 'Sign-in is not configured for this deployment.' };
       const { error } = await supabase.auth.signInWithPassword({ email, password });
       return { error: error?.message ?? null };
     },
     signOut: async () => {
-      await supabase.auth.signOut();
+      if (supabaseConfigured) await supabase.auth.signOut();
     },
   };
 

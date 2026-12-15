@@ -1,105 +1,78 @@
 :root {
-  --paper: #F6F4EF;
+  /* Colour */
+  --navy: #10203A;
+  --navy-2: #1B2E4E;
+  --navy-line: #2C4163;
+  --navy-text: #B9C5D8;
+  --bg: #F3F4F6;
   --surface: #FFFFFF;
-  --ink: #1C1F23;
-  --ink-2: #565C64;
-  --ink-3: #8A8F96;
-  --rule: #DCD7CC;
-  --rule-soft: #E9E5DC;
-  --accent: #1F4E5F;
-  --accent-wash: rgba(31, 78, 95, 0.08);
+  --ink: #1D2530;
+  --ink-2: #566170;
+  --ink-3: #6F7A89;
+  --line: #DEE2E8;
+  --line-soft: #ECEEF2;
+  --blue: #2E5C8A;
+  --blue-dark: #234A70;
+  --blue-wash: #E9EFF6;
+  --risk-high: #A63A3F;
+  --risk-high-wash: #F6E9E9;
+  --risk-medium: #B7791F;
+  --risk-medium-wash: #F8F0E0;
+  --risk-low: #3B7A5C;
+  --risk-low-wash: #E6F1EB;
 
-  --risk-low: #5E8C6A;
-  --risk-medium: #D09A3E;
-  --risk-high: #B5412E;
+  /* Type */
+  --font: 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-md: 0.875rem;
+  --text-lg: 1rem;
+  --text-xl: 1.25rem;
+  --text-2xl: 1.625rem;
 
-  --font-heading: 'Newsreader', Georgia, serif;
-  --font-body: 'Public Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-
-  /* Older names, still used by the legacy login/alert styles. */
-  --color-bg: var(--paper);
-  --color-surface: var(--surface);
-  --color-navy: var(--ink);
-  --color-steel: var(--accent);
-  --color-text: var(--ink);
-  --color-text-muted: var(--ink-2);
-  --color-border: var(--rule);
+  /* Space and shape */
+  --s1: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 24px;
+  --s6: 32px;
+  --s7: 48px;
+  --radius: 4px;
 }
 
 * { box-sizing: border-box; }
 
+html { scroll-behavior: smooth; }
+
 body {
   margin: 0;
-  font-family: var(--font-body);
-  color: var(--ink);
-  background: var(--paper);
-  font-size: 15px;
+  font-family: var(--font);
+  font-size: var(--text-md);
   line-height: 1.5;
+  color: var(--ink);
+  background: var(--bg);
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
 }
 
-h1, h2, h3, h4 {
-  font-family: var(--font-heading);
-  font-weight: 500;
-  margin: 0 0 0.35rem;
-  letter-spacing: -0.01em;
-  line-height: 1.2;
-}
+h1, h2, h3, h4 { margin: 0; font-weight: 600; line-height: 1.25; }
+p { margin: 0; }
+a { color: var(--blue); }
+a:hover { color: var(--blue-dark); }
+input, select, button, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+ul, ol { margin: 0; padding: 0; }
 
-p { margin: 0 0 0.75rem; }
-
-a { color: var(--accent); }
-
-input, select, button { font: inherit; color: inherit; }
-
-input[type='search'], .field, select.field {
-  height: 36px;
-  padding: 0 0.7rem;
-  border: 1px solid var(--rule);
-  border-radius: 2px;
-  background: var(--surface);
-  font-size: 0.9rem;
-}
-input[type='search']:focus, .field:focus { outline: 2px solid var(--accent); outline-offset: -1px; border-color: transparent; }
-
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 
 .muted { color: var(--ink-2); }
-.small { font-size: 0.85rem; }
-
-.kicker {
-  font-size: 0.78rem;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--ink-2);
-  margin: 0 0 0.4rem;
-}
-
+.small { font-size: var(--text-sm); }
 .up { color: var(--risk-high); }
 .down { color: var(--risk-low); }
+.nowrap { white-space: nowrap; }
 
-.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
-.dot-low { background: var(--risk-low); }
-.dot-medium { background: var(--risk-medium); }
-.dot-high { background: var(--risk-high); }
-.dot-neutral { background: var(--ink-3); }
-
-.login-page {
-  min-height: 100vh;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 1rem;
-}
-.login-card { width: 100%; max-width: 360px; }
-.login-subtitle { color: var(--ink-2); font-size: 0.9rem; margin-bottom: 1rem; }
-.login-form { display: flex; flex-direction: column; gap: 0.9rem; }
-.login-form label { display: flex; flex-direction: column; gap: 0.3rem; font-size: 0.85rem; font-weight: 600; }
-.login-form input {
-  padding: 0.55rem 0.7rem;
-  border: 1px solid var(--rule);
-  border-radius: 2px;
-  font-size: 0.9rem;
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  * { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }

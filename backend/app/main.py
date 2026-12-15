@@ -38,6 +38,8 @@ from app.train import HUMAN_READABLE_FEATURE_NAMES, LoadedModels, load_models_fr
 # Kept fully separate from MODELS/db so the existing DB-backed endpoints
 # below are untouched -- see the project reconciliation report.
 from app.research_data import (
+    CRIME_CATEGORY_COLS,
+    CRIME_CATEGORY_META,
     ResearchPanel,
     all_stations_next_year_frame,
     latest_station_rows,
@@ -46,7 +48,7 @@ from app.research_data import (
 )
 from app.research_features import FEATURE_COLS as RESEARCH_FEATURE_COLS
 from app.research_features import HUMAN_READABLE_FEATURE_NAMES as RESEARCH_FEATURE_NAMES
-from app.research_features import encode_features as research_encode_features
+from app.research_features import feature_group as research_feature_group
 from app.research_train import (
     ResearchModel,
     classify_risk,
@@ -133,12 +135,14 @@ async def on_startup() -> None:
         logger.info("Loaded model version %s (%d training rows).", MODELS.model_version, MODELS.training_rows)
 
     RESEARCH_PANEL = load_research_panel()
-    RESEARCH_MODEL = load_research_model_from_disk()
+    RESEARCH_MODEL = load_research_model_from_disk(RESEARCH_PANEL.train)
     if RESEARCH_MODEL is None:
         logger.info("No saved research model on disk -- training from data/crime_data_with_population.csv now.")
         RESEARCH_MODEL = train_research_model(RESEARCH_PANEL.train)
-        RESEARCH_MODEL.test_metrics = evaluate_research_model(RESEARCH_MODEL, RESEARCH_PANEL.test)
         save_research_model(RESEARCH_MODEL)
+    # Always scored against the current panel, so the figures shown match
+    # the model actually being served.
+    RESEARCH_MODEL.test_metrics = evaluate_research_model(RESEARCH_MODEL, RESEARCH_PANEL.test)
     logger.info(
         "Research model version %s ready (%d training rows, years %s).",
         RESEARCH_MODEL.model_version, RESEARCH_MODEL.training_rows, RESEARCH_MODEL.train_year_range,
@@ -388,8 +392,7 @@ async def research_list_stations():
     # (same classify_risk() used by /research/predict and /research/model-info)
     # so the map/list can colour every station without 1,151 separate calls.
     frame = all_stations_next_year_frame(RESEARCH_PANEL)
-    X = research_encode_features(frame, RESEARCH_MODEL.encoders)
-    preds = np.expm1(RESEARCH_MODEL.regressor.predict(X))
+    preds = RESEARCH_MODEL.forecast(frame)
     risk_by_station = {
         st: (float(p), classify_risk(p, RESEARCH_MODEL.risk_q33, RESEARCH_MODEL.risk_q66))
         for st, p in zip(frame["station"], preds)
@@ -448,51 +451,48 @@ class ResearchPredictBody(BaseModel):
 @app.post("/research/predict")
 async def research_predict(body: ResearchPredictBody):
     _require_research_ready()
-    inputs = next_year_prediction_inputs(RESEARCH_PANEL, body.station)
-    if inputs is None:
+    row = next_year_prediction_inputs(RESEARCH_PANEL, body.station)
+    if row is None:
         raise HTTPException(404, f"Unknown station: {body.station}")
+    last = row.iloc[0]
+    last_year = int(last["year"])
+    last_count = float(last["crime_count"])
 
-    row = pd.DataFrame([{
-        "year": inputs["target_year"],
-        "loc_mn": inputs["loc_mn"],
-        "dc_mn": inputs["dc_mn"],
-        "lag1": inputs["lag1"],
-        "rolling_mean_3": inputs["rolling_mean_3"],
-    }])
-    X = research_encode_features(row, RESEARCH_MODEL.encoders)
+    predicted_crime_count = float(RESEARCH_MODEL.forecast(row)[0])
 
-    predicted_log = float(RESEARCH_MODEL.regressor.predict(X)[0])
-    predicted_crime_count = float(np.expm1(predicted_log))
-
-    # Risk basis: predicted station-level crime_count directly, compared
-    # against q33/q66 computed from ACTUAL station-level crime_count in the
-    # training split only. No population, no rate -- see app/research_train.py
-    # for why (crime_data_with_population.csv's population is municipal, not
-    # station-level, so dividing by it misclassified multi-station
-    # municipalities; see the risk-classification diagnosis).
+    # Risk basis: forecast station-level crime count against q33/q66 from
+    # ACTUAL next-year counts in the training rows only. No population/rate.
     risk_level = classify_risk(predicted_crime_count, RESEARCH_MODEL.risk_q33, RESEARCH_MODEL.risk_q66)
 
     # Population/rate kept as informational fields only -- never fed into
     # the risk decision above.
-    population = inputs["last_known_population"]
+    population = None if pd.isna(last["population"]) else float(last["population"])
     population_source = "carried_forward" if population is not None else "none"
     predicted_crime_rate_per_100k = (predicted_crime_count / population * 100_000) if population else None
 
     driver_pairs = list(zip(RESEARCH_FEATURE_COLS, RESEARCH_MODEL.regressor.feature_importances_))
     driver_pairs.sort(key=lambda p: p[1], reverse=True)
     drivers = [
-        {"feature": RESEARCH_FEATURE_NAMES.get(name, name), "contribution": float(value)}
+        {
+            "feature": RESEARCH_FEATURE_NAMES.get(name, name),
+            "key": name,
+            "group": research_feature_group(name),
+            "contribution": float(value),
+        }
         for name, value in driver_pairs
     ]
 
+    def _clean(v):
+        return None if pd.isna(v) else v
+
     return {
-        "station": inputs["station"],
-        "loc_mn": inputs["loc_mn"],
-        "dc_mn": inputs["dc_mn"],
-        "province": inputs["province"],
-        "target_financial_year": f"{inputs['target_year']}/{inputs['target_year'] + 1}",
-        "last_actual_financial_year": f"{inputs['last_actual_year']}/{inputs['last_actual_year'] + 1}",
-        "last_actual_crime_count": inputs["last_actual_crime_count"],
+        "station": body.station,
+        "loc_mn": _clean(last["loc_mn"]),
+        "dc_mn": _clean(last["dc_mn"]),
+        "province": _clean(last["province"]),
+        "target_financial_year": f"{last_year + 1}/{last_year + 2}",
+        "last_actual_financial_year": f"{last_year}/{last_year + 1}",
+        "last_actual_crime_count": last_count,
         "predicted_crime_count": predicted_crime_count,
         "risk_level": risk_level,
         "risk_basis": RESEARCH_MODEL.risk_basis,
@@ -505,8 +505,9 @@ async def research_predict(body: ResearchPredictBody):
             "population_used": population,
             "population_source": population_source,
             "predicted_crime_rate_per_100k": predicted_crime_rate_per_100k,
-            "lag1_used": inputs["lag1"],
-            "rolling_mean_3_used": inputs["rolling_mean_3"],
+            "base_financial_year": f"{last_year}/{last_year + 1}",
+            "base_crime_count": last_count,
+            "predicted_change_pct": (predicted_crime_count / last_count - 1) * 100 if last_count else None,
         },
     }
 
@@ -516,8 +517,7 @@ async def research_model_info():
     _require_research_ready()
 
     frame = all_stations_next_year_frame(RESEARCH_PANEL)
-    X = research_encode_features(frame, RESEARCH_MODEL.encoders)
-    preds = np.expm1(RESEARCH_MODEL.regressor.predict(X))
+    preds = RESEARCH_MODEL.forecast(frame)
     levels = [classify_risk(p, RESEARCH_MODEL.risk_q33, RESEARCH_MODEL.risk_q66) for p in preds]
     n = len(levels)
     counts = {lvl: levels.count(lvl) for lvl in ("Low", "Medium", "High")}
@@ -532,19 +532,114 @@ async def research_model_info():
         "training_rows": RESEARCH_MODEL.training_rows,
         "train_year_range": RESEARCH_MODEL.train_year_range,
         "feature_cols": RESEARCH_FEATURE_COLS,
+        "target": RESEARCH_MODEL.target,
         "risk_basis": RESEARCH_MODEL.risk_basis,
         "risk_thresholds": {
             "q33": RESEARCH_MODEL.risk_q33,
             "q66": RESEARCH_MODEL.risk_q66,
             "computed_from": (
-                f"ACTUAL station-level crime_count, training split only, "
-                f"financial years {RESEARCH_MODEL.train_year_range[0]}-{RESEARCH_MODEL.train_year_range[1]} "
-                f"({RESEARCH_MODEL.training_rows} rows) -- never test data (2020-2022) or predicted values."
+                f"ACTUAL next-year station crime counts in the training rows only "
+                f"(forecast years {RESEARCH_MODEL.train_year_range[0]}-{RESEARCH_MODEL.train_year_range[1]}, "
+                f"{RESEARCH_MODEL.training_rows} rows) -- never test years or predicted values."
             ),
         },
         "risk_distribution": distribution,
         "risk_distribution_stations": n,
         "test_metrics": RESEARCH_MODEL.test_metrics,
+    }
+
+
+def _research_scope(province: str | None, station: str | None) -> pd.DataFrame:
+    """Panel rows for a whole-country, province or station view. 404s on an
+    unknown name rather than returning an empty series the UI could misread
+    as zero crime."""
+    df = RESEARCH_PANEL.full
+    if station:
+        df = df[df["station"] == station]
+        if df.empty:
+            raise HTTPException(404, f"Unknown station: {station}")
+    elif province:
+        df = df[df["province"] == province]
+        if df.empty:
+            raise HTTPException(404, f"Unknown province: {province}")
+    return df
+
+
+@app.get("/research/trends")
+async def research_trends(province: str | None = None, station: str | None = None):
+    """Recorded totals per financial year, plus the model's predictions for the
+    held-out test years (each made from that year's actual lag features, so
+    these are one-year-ahead tests, not a multi-year forecast) and the single
+    next-year forecast. Read-only: nothing here retrains or alters the model."""
+    _require_research_ready()
+    scope = _research_scope(province, station)
+    names = set(scope["station"])
+
+    recorded = scope.groupby("year")["crime_count"].sum()
+
+    # Test rows are keyed by the year being forecast (next_year).
+    test = RESEARCH_PANEL.test[RESEARCH_PANEL.test["station"].isin(names)]
+    target_years = test["next_year"].astype(int).to_numpy()
+    predicted = pd.Series(RESEARCH_MODEL.forecast(test), index=target_years).groupby(level=0).sum()
+
+    frame = all_stations_next_year_frame(RESEARCH_PANEL)
+    frame = frame[frame["station"].isin(names)]
+    forecast = RESEARCH_MODEL.forecast(frame)
+    target_year = int(frame["target_year"].iloc[0])
+
+    return {
+        "years": [
+            {
+                "financial_year": f"{year}/{year + 1}",
+                "recorded": float(recorded[year]),
+                "test_predicted": float(predicted[year]) if year in predicted.index else None,
+            }
+            for year in recorded.index.astype(int)
+        ],
+        "forecast": {"financial_year": f"{target_year}/{target_year + 1}", "value": float(forecast.sum())},
+    }
+
+
+@app.get("/research/categories")
+async def research_categories(province: str | None = None, station: str | None = None):
+    """Recorded counts per crime category and financial year. Historical
+    observations only -- the model uses these categories as inputs but
+    forecasts total crime_count only, with no per-category output."""
+    _require_research_ready()
+    by_year = _research_scope(province, station).groupby("year")[CRIME_CATEGORY_COLS].sum().sort_index()
+    return {
+        "financial_years": [f"{y}/{y + 1}" for y in by_year.index.astype(int)],
+        "categories": [
+            {
+                "key": col,
+                "label": CRIME_CATEGORY_META[col][0],
+                "group": CRIME_CATEGORY_META[col][1],
+                "overlap": CRIME_CATEGORY_META[col][2],
+                "counts": [float(v) for v in by_year[col]],
+            }
+            for col in CRIME_CATEGORY_COLS
+        ],
+    }
+
+
+@app.get("/research/dataset")
+async def research_dataset():
+    """Facts about the loaded dataset, counted from it rather than restated."""
+    _require_research_ready()
+    full = RESEARCH_PANEL.full
+    latest = latest_station_rows(RESEARCH_PANEL)
+    years = sorted(full["year"].astype(int).unique())
+    return {
+        "rows": len(full),
+        "stations": int(full["station"].nunique()),
+        "first_financial_year": f"{years[0]}/{years[0] + 1}",
+        "last_financial_year": f"{years[-1]}/{years[-1] + 1}",
+        "financial_years": len(years),
+        "category_columns": len(CRIME_CATEGORY_COLS),
+        "training_rows": len(RESEARCH_PANEL.train),
+        "test_rows": len(RESEARCH_PANEL.test),
+        "stations_missing_coordinates": int(latest[["latitude", "longitude"]].isna().any(axis=1).sum()),
+        "stations_missing_province": int(latest["province"].isna().sum()),
     }
 
 

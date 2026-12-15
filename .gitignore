@@ -14,3 +14,8 @@ venv/
 
 backend/models/*.joblib
 backend/models/current.txt
+
+# Local-only files
+backend/models/*.bak
+Honours-Research-Project/
+.claude/

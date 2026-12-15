@@ -9,7 +9,15 @@
 // FastAPI on 127.0.0.1:8000; in a production build served by app/main.py
 // itself (the app.mount("/", ...) at the bottom), API and frontend already
 // share one origin.
-import type { ResearchModelInfo, ResearchPrediction, ResearchStation, ResearchStationHistory } from '@/types/research';
+import type {
+  ResearchCategories,
+  ResearchDataset,
+  ResearchModelInfo,
+  ResearchPrediction,
+  ResearchStation,
+  ResearchStationHistory,
+  ResearchTrends,
+} from '@/types/research';
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL as string | undefined) || '';
 
@@ -20,6 +28,31 @@ async function getJson<T>(path: string): Promise<T> {
     throw new Error(body.detail ?? `Request failed (${res.status})`);
   }
   return res.json();
+}
+
+export interface ResearchScope {
+  province?: string;
+  station?: string;
+}
+
+function scopeQuery({ province, station }: ResearchScope): string {
+  const params = new URLSearchParams();
+  if (station) params.set('station', station);
+  else if (province) params.set('province', province);
+  const query = params.toString();
+  return query ? `?${query}` : '';
+}
+
+export function fetchTrends(scope: ResearchScope = {}): Promise<ResearchTrends> {
+  return getJson(`/research/trends${scopeQuery(scope)}`);
+}
+
+export function fetchCategories(scope: ResearchScope = {}): Promise<ResearchCategories> {
+  return getJson(`/research/categories${scopeQuery(scope)}`);
+}
+
+export function fetchDataset(): Promise<ResearchDataset> {
+  return getJson('/research/dataset');
 }
 
 export async function fetchStationList(): Promise<ResearchStation[]> {

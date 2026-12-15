@@ -1,6 +1,10 @@
 """
-Trains the research Random Forest regressor from data/crime_data_with_population.csv
-and saves it to models/research_model.joblib.
+Retrains the research Random Forest regressor from data/crime_data_with_population.csv
+with the same recipe as the "Final Model Training" notebook (Features.ipynb), and
+saves it to models/rf_original_columns.joblib.
+
+WARNING: this OVERWRITES the model file copied from the notebook. Only run it if
+you want the app to serve a model retrained with this environment's scikit-learn.
 
 Run from the project root:
     cd backend && ../.venv/Scripts/python.exe scripts/train_research_model.py
@@ -30,16 +34,12 @@ def main() -> None:
     metrics = evaluate_research_model(model, panel.test)
     model.test_metrics = metrics
 
-    print("\n--- Held-out test evaluation (financial years 2020-2022) ---")
-    p = metrics["persistence"]
+    print("\n--- Held-out test evaluation (forecasts of 2020/21-2022/23) ---")
     r = metrics["random_forest"]
-    print(f"Naive persistence : MAE={p['mae']:.2f}  RMSE={p['rmse']:.2f}  R2={p['r2']:.4f}")
-    print(f"Random Forest     : MAE={r['mae']:.2f}  RMSE={r['rmse']:.2f}  R2={r['r2']:.4f}")
-    if r["mae"] > p["mae"]:
-        print("(Random Forest does not beat naive persistence on MAE -- consistent with the project's prior finding.)")
+    print(f"Random Forest: MAE={r['mae']:.2f}  RMSE={r['rmse']:.2f}  R2={r['r2']:.4f}")
 
     save_research_model(model)
-    print(f"\nSaved model version {model.model_version} -> models/research_model.joblib")
+    print(f"\nSaved model version {model.model_version} -> models/rf_original_columns.joblib")
 
 
 if __name__ == "__main__":

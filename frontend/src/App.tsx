@@ -1,29 +1,46 @@
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import { AuthProvider } from '@/context/AuthContext';
+import { ResearchDataProvider } from '@/context/ResearchData';
 import { AppShell } from '@/components/layout/AppShell';
-import { OverviewPage } from '@/routes/OverviewPage';
+import { AdminRoute } from '@/components/layout/AdminRoute';
+import { LandingPage } from '@/routes/LandingPage';
+import { DashboardPage } from '@/routes/DashboardPage';
 import { ProvincesPage } from '@/routes/ProvincesPage';
 import { StationsPage } from '@/routes/StationsPage';
+import { StationPage } from '@/routes/StationPage';
+import { ForecastingPage } from '@/routes/ForecastingPage';
+import { AboutDataPage } from '@/routes/AboutDataPage';
+import { LoginPage } from '@/routes/LoginPage';
+import { AdminPage } from '@/routes/admin/AdminPage';
 import { NotFoundPage } from '@/routes/NotFoundPage';
+import '@/routes/pages.css';
 
-// This presentation build reads directly from the FastAPI /research/*
-// service (see src/lib/researchApi.ts) rather than Supabase -- no project
-// is configured in this environment, and the dashboard is public
-// (no sign-in) for the demo. AuthProvider/ProtectedRoute/LoginPage still
-// exist (src/context/AuthContext.tsx, src/components/layout/ProtectedRoute.tsx,
-// src/routes/LoginPage.tsx) for when a real deployment adds auth back in,
-// but are intentionally not wired into the active route tree here.
-
+// The analytical pages read the FastAPI /research/* service directly (see
+// src/lib/researchApi.ts) and are public. Sign-in only gates administration,
+// and stays closed until a Supabase project is configured (src/lib/supabase.ts).
 export function App() {
   return (
     <BrowserRouter>
-      <Routes>
-        <Route element={<AppShell />}>
-          <Route path="/" element={<OverviewPage />} />
-          <Route path="/provinces" element={<ProvincesPage />} />
-          <Route path="/stations" element={<StationsPage />} />
-        </Route>
-        <Route path="*" element={<NotFoundPage />} />
-      </Routes>
+      <AuthProvider>
+        <ResearchDataProvider>
+          <Routes>
+            <Route path="/" element={<LandingPage />} />
+            <Route path="/login" element={<LoginPage />} />
+            <Route element={<AppShell />}>
+              <Route path="/dashboard" element={<DashboardPage />} />
+              <Route path="/provinces" element={<ProvincesPage />} />
+              <Route path="/stations" element={<StationsPage />} />
+              <Route path="/stations/:station" element={<StationPage />} />
+              <Route path="/forecasting" element={<ForecastingPage />} />
+              <Route path="/about-data" element={<AboutDataPage />} />
+              <Route element={<AdminRoute />}>
+                <Route path="/admin" element={<AdminPage />} />
+              </Route>
+            </Route>
+            <Route path="*" element={<NotFoundPage />} />
+          </Routes>
+        </ResearchDataProvider>
+      </AuthProvider>
     </BrowserRouter>
   );
 }

@@ -18,7 +18,7 @@ function generateFinancialYears(startYear: number, endYear: number): string[] {
 export const FINANCIAL_YEARS = generateFinancialYears(2008, 2023);
 
 export const RISK_LEVEL_COLORS: Record<'Low' | 'Medium' | 'High', string> = {
-  Low: '#4C8C6E',
-  Medium: '#C79A4B',
-  High: '#A8433C',
+  Low: '#3B7A5C',
+  Medium: '#B7791F',
+  High: '#A63A3F',
 };
