@@ -83,8 +83,7 @@ Names only -- see `backend/.env.example` and `frontend/.env.example` for details
 - `backend/data/*.csv` are tracked in git (a few MB total) and required at runtime.
 - `backend/models/research_model.joblib` is **not** committed (~117MB, gitignored). The backend
   trains it automatically at startup if it isn't already on disk (a few seconds, from
-  `data/crime_data_with_population.csv`) -- no persistent disk is required on the
-  deployment host.
+  `data/crime_data_with_population.csv`)
 
 ## Production deployment
 
